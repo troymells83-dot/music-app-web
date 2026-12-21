@@ -81,12 +81,20 @@ export default function MusicApp() {
     saveSettings(next)
     audioEngine.applySettings(next)
   }, [])
-  const addFiles = (files: FileList | File[]) => {
+  const addFiles = async (files: FileList | File[]) => {
     const added = Array.from(files).map(makeTrack)
-    added.forEach((track) => ownedUrls.current.add(track.src))
     if (!added.length) return
-    setTracks((old) => [...old, ...added])
-    setCurrentId((old) => old ?? added[0].id)
+    const nextTracks = [...tracks, ...added]
+    const nextCurrentId = currentId ?? added[0].id
+    try {
+      await saveLibrary(nextTracks, nextCurrentId)
+      added.forEach((track) => ownedUrls.current.add(track.src))
+      setTracks(nextTracks)
+      setCurrentId(nextCurrentId)
+    } catch (error) {
+      added.forEach((track) => URL.revokeObjectURL(track.src))
+      setWarning(`Не удалось сохранить библиотеку: ${error instanceof Error ? error.message : String(error)}`)
+    }
   }
   const revokeUrl = (url: string) => {
     if (!ownedUrls.current.has(url)) return
@@ -375,8 +383,8 @@ export default function MusicApp() {
           <button className="quiet-button hidden sm:flex" onClick={() => setStreamOpen(true)}><Icon name="plus" size={15} /> Поток</button>
           <button className="icon-button" title="Добавить аудиофайл" onClick={() => fileInputRef.current?.click()}><Icon name="upload" /></button>
           <button className="primary-button !px-3 !py-2 sm:!px-4" onClick={() => videoInputRef.current?.click()}><Icon name="video" size={16} /><span className="hidden sm:inline"> Видео</span></button>
-          <input ref={fileInputRef} type="file" accept="audio/*,.flac,.ogg,.opus,.m4a,.aac" multiple className="hidden" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = '' }} />
-          <input ref={videoInputRef} type="file" accept="video/*,.mkv" multiple className="hidden" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = '' }} />
+          <input ref={fileInputRef} type="file" accept="audio/*,.flac,.ogg,.opus,.m4a,.aac" multiple className="hidden" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = '' }} />
+          <input ref={videoInputRef} type="file" accept="video/*,.mkv" multiple className="hidden" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = '' }} />
           <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { handleCover(e.target.files?.[0]); e.target.value = '' }} />
         </div>
       </div>
