@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Equalizer } from './components/Equalizer'
 import { Visualizer } from './components/Visualizer'
 import { audioEngine } from './lib/audioEngine'
+import { loadLibrary, saveLibrary } from './lib/library'
 import { loadPlaylists, loadSettings, savePlaylists, saveSettings } from './lib/settings'
 import { deleteRecording, listRecordings, saveRecording, type Recording } from './lib/recordings'
 import type { AppSettings, Playlist, Track } from './types'
@@ -34,6 +35,8 @@ function toVtt(text: string) {
 export default function MusicApp() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
   const [tracks, setTracks] = useState<Track[]>([])
+  const [tracksReady, setTracksReady] = useState(false)
+  const [libraryAvailable, setLibraryAvailable] = useState(false)
   const [playlists, setPlaylists] = useState<Playlist[]>(loadPlaylists)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -185,6 +188,33 @@ export default function MusicApp() {
 
   useEffect(() => { saveSettings(settings) }, [settings])
   useEffect(() => {
+    let active = true
+    void loadLibrary().then(({ tracks: restoredTracks, currentId: restoredCurrentId }) => {
+      if (!active) {
+        restoredTracks.forEach((track) => { if (track.file) URL.revokeObjectURL(track.src) })
+        return
+      }
+      restoredTracks.forEach((track) => { if (track.file) ownedUrls.current.add(track.src) })
+      setTracks(restoredTracks)
+      setCurrentId(restoredCurrentId)
+      setLibraryAvailable(true)
+      setTracksReady(true)
+    }).catch((error: unknown) => {
+      if (!active) return
+      setWarning(`Не удалось восстановить библиотеку: ${error instanceof Error ? error.message : String(error)}`)
+      setTracksReady(true)
+    })
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    if (!tracksReady || !libraryAvailable) return
+    let active = true
+    void saveLibrary(tracks, currentId).catch((error: unknown) => {
+      if (active) setWarning(`Не удалось сохранить библиотеку: ${error instanceof Error ? error.message : String(error)}`)
+    })
+    return () => { active = false }
+  }, [tracks, currentId, tracksReady, libraryAvailable])
+  useEffect(() => {
     const element = isVideoVisible ? videoRef.current : audioRef.current
     if (!element || !currentTrack) { audioEngine.disconnect(); return }
     try { element.crossOrigin = /^https?:/i.test(currentTrack.src) ? 'anonymous' : '' }
@@ -332,6 +362,8 @@ export default function MusicApp() {
 
   const currentTitle = currentTrack?.name ?? 'Ничего не играет'
   const nextSleep = () => setSleepRemaining((n) => n ? 0 : sleepMinutes || 30)
+
+  if (!tracksReady) return <div className="grid min-h-screen place-items-center bg-canvas text-sm text-muted">Восстанавливаем библиотеку…</div>
 
   return <div className="min-h-screen bg-canvas text-white">
     <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/90 backdrop-blur-xl">
