@@ -12,6 +12,8 @@ npm run build
 
 Для production-просмотра выполните `npm run preview`. PWA устанавливается в поддерживаемом браузере по HTTPS или localhost. Android-проект уже подготовлен; после установки Android Studio и SDK запускайте `npm run android:sync` или `npm run android:debug`. Debug APK появится в `android/app/build/outputs/apk/debug/`.
 
+Для деплоя на Vercel подключите репозиторий: настройки сборки, папка `dist`, Node.js 24 и fallback для SPA заданы в `vercel.json`.
+
 В браузере/WebView ОС может приостановить запись при выключенном экране. Для системной записи предусмотрен хук `window.NATIVE_RECORDER`.
 
 ## Структура приложения
