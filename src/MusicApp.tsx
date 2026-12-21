@@ -133,17 +133,19 @@ export default function MusicApp() {
     try { await mediaElement?.play(); setPlaying(true) }
     catch { setWarning('Не удалось начать воспроизведение. Проверьте формат файла или нажмите Play ещё раз.') }
   }
-  const addStream = () => {
+  const addStream = async () => {
     try {
       const parsed = new URL(streamUrl.trim())
       if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('URL должен использовать HTTP или HTTPS.')
       const track: Track = { id: `${Date.now()}-stream`, name: parsed.pathname.split('/').pop() || parsed.hostname, artist: parsed.hostname, src: parsed.href, kind: /\.(mp4|webm|mkv)$/i.test(parsed.pathname) ? 'video' : 'audio' }
-      setTracks((old) => [...old, track])
+      const nextTracks = [...tracks, track]
+      await saveLibrary(nextTracks, track.id)
+      setTracks(nextTracks)
       setCurrentId(track.id)
       setPlaying(true)
       setStreamUrl('')
       setStreamOpen(false)
-    } catch (error) { setWarning(error instanceof Error ? error.message : 'Некорректный адрес потока.') }
+    } catch (error) { setWarning(error instanceof Error ? error.message : 'Не удалось сохранить поток.') }
   }
   const createPlaylist = () => {
     const name = playlistName.trim()
